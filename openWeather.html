@@ -151,6 +151,8 @@
         const weatherDesc = document.getElementById("weatherDesc");
         const forecastList = document.getElementById("forecastList");
 
+        console.log("hello world");
+
         // helper: convert K to °C or °F
         function convertTemp(kelvin) {
             if (isCelsius) return (kelvin - 273.15).toFixed(1) + ' °C';
