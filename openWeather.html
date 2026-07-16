@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Open Weather · enhanced</title>
+    <!-- Font Awesome 6 (free) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Additional custom styles (purely visual – your logic untouched) -->
+    <style>
+        /* your original styles – unchanged */
+        body {
+            background: linear-gradient(145deg, #f0f4f9 0%, #e2e8f0 100%);
+        }
+
+        .weather-card {
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+        }
+
+        .weather-input:focus {
+            box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1);
+        }
+
+        .weather-btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .weather-btn:active {
+            transform: scale(0.96);
+        }
+
+        .weather-input,
+        .weather-btn {
+            transition: all 0.2s ease;
+        }
+
+        /* ----- extra polish for new features (non‑logic) ----- */
+        .forecast-item {
+            background: rgba(255, 255, 255, 0.3);
+            backdrop-filter: blur(2px);
+            border-radius: 1.5rem;
+            padding: 0.5rem 0.25rem;
+            transition: 0.15s ease;
+        }
+        .forecast-item:hover {
+            background: rgba(255, 255, 255, 0.5);
+            transform: scale(1.02);
+        }
+        .unit-toggle {
+            cursor: pointer;
+            user-select: none;
+        }
+        .weather-icon-big {
+            font-size: 2.75rem;
+            line-height: 1;
+        }
+        .detail-chip {
+            background: rgba(255,255,255,0.3);
+            backdrop-filter: blur(2px);
+            border-radius: 999px;
+            padding: 0.2rem 1rem;
+        }
+    </style>
+</head>
+
+<body>
+
+    <main class="flex justify-center items-center min-h-screen p-4">
+        <section class="weather-card bg-white/85 p-8 rounded-3xl shadow-xl border border-white/50 w-full max-w-md hover:shadow-2xl transition-shadow duration-300">
+
+            <!-- header with icon -->
+            <div class="flex items-center gap-2 mb-3">
+                <i class="fas fa-cloud-sun text-blue-500 text-lg"></i>
+                <h5 class="text-sm font-medium text-slate-700">Enter a place</h5>
+            </div>
+
+            <!-- input + unit toggle (new) -->
+            <div class="mt-1 flex flex-col sm:flex-row items-center gap-2">
+                <input type="text" id="input"
+                    class="weather-input w-full px-5 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-slate-800 placeholder:text-slate-400 outline-none focus:border-indigo-400 focus:bg-white"
+                    placeholder="e.g. London, Paris, Tokyo" />
+                <span id="unitToggle" class="unit-toggle text-sm font-semibold bg-slate-200/70 px-4 py-2 rounded-2xl whitespace-nowrap text-slate-700 hover:bg-slate-300/70 transition">
+                    °C <i class="fas fa-arrow-right-arrow-left ms-1 text-xs"></i>
+                </span>
+            </div>
+
+            <!-- divider -->
+            <hr class="my-4 border-slate-200/60" />
+
+            <!-- main weather display (extended) -->
+            <div id="weatherDisplay" class="space-y-3">
+                <!-- city & main info (your original getData is now inside this container) -->
+                <div id="getData" class="font-medium text-center text-slate-800"></div>
+
+                <!-- extra weather details (new) -->
+                <div id="extraDetails" class="flex flex-wrap justify-center gap-2 text-sm text-slate-600"></div>
+
+                <!-- big weather icon + description (new) -->
+                <div id="iconDescription" class="flex flex-col items-center my-1">
+                    <span id="weatherIcon" class="weather-icon-big text-slate-700"></span>
+                    <span id="weatherDesc" class="text-sm capitalize text-slate-500"></span>
+                </div>
+
+                <!-- 5‑day forecast (new) -->
+                <div id="forecastContainer" class="mt-3">
+                    <div class="flex items-center gap-1 text-xs text-slate-400 mb-1">
+                        <i class="fas fa-calendar-day"></i>
+                        <span>5‑day forecast</span>
+                    </div>
+                    <div id="forecastList" class="grid grid-cols-5 gap-1"></div>
+                </div>
+            </div>
+
+            <!-- button -->
+            <div class="flex justify-center mt-4">
+                <button onclick="getWeather()" id="submit"
+                    class="weather-btn bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white font-semibold px-6 py-3 rounded-2xl shadow-md hover:shadow-lg transition-all duration-200 inline-flex items-center gap-2">
+                    <i class="fas fa-search"></i> Check Info
+                </button>
+            </div>
+
+            <!-- footer hint -->
+            <div class="mt-5 pt-3 border-t border-slate-200/50">
+                <div class="flex items-center justify-center gap-2 text-xs text-slate-400">
+                    <span class="inline-block w-1.5 h-1.5 rounded-full bg-indigo-400"></span>
+                    <span>Open console (F12) to see raw data</span>
+                    <span class="inline-block w-1.5 h-1.5 rounded-full bg-indigo-400"></span>
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <script>
+        // ---------- YOUR ORIGINAL CODE (preserved) ----------
+        const input = document.getElementById("input");
+        const btn = document.getElementById("submit");
+        const getData = document.getElementById("getData");
+        const apiKey = `c876308d34fb9f406d49979db106e07f`;
+        let city;
+
+        // ---------- NEW: unit state & DOM refs ----------
+        let isCelsius = true;          // true = °C, false = °F
+        const unitToggle = document.getElementById("unitToggle");
+        const extraDetails = document.getElementById("extraDetails");
+        const weatherIcon = document.getElementById("weatherIcon");
+        const weatherDesc = document.getElementById("weatherDesc");
+        const forecastList = document.getElementById("forecastList");
+
+        // helper: convert K to °C or °F
+        function convertTemp(kelvin) {
+            if (isCelsius) return (kelvin - 273.15).toFixed(1) + ' °C';
+            return ((kelvin - 273.15) * 9/5 + 32).toFixed(1) + ' °F';
+        }
+
+        // helper: map icon code to Font Awesome (based on openweathermap icons)
+        function getWeatherIconClass(iconCode) {
+            const map = {
+                '01d': 'fa-sun', '01n': 'fa-moon',
+                '02d': 'fa-cloud-sun', '02n': 'fa-cloud-moon',
+                '03d': 'fa-cloud', '03n': 'fa-cloud',
+                '04d': 'fa-cloud', '04n': 'fa-cloud',
+                '09d': 'fa-cloud-rain', '09n': 'fa-cloud-rain',
+                '10d': 'fa-cloud-sun-rain', '10n': 'fa-cloud-moon-rain',
+                '11d': 'fa-bolt', '11n': 'fa-bolt',
+                '13d': 'fa-snowflake', '13n': 'fa-snowflake',
+                '50d': 'fa-smog', '50n': 'fa-smog'
+            };
+            return map[iconCode] || 'fa-cloud';
+        }
+
+        // ---------- NEW: fetch 5‑day forecast ----------
+        async function fetchForecast(lat, lon) {
+            try {
+                const res = await fetch(
+                    `https://api.openweathermap.org/data/2.5/forecast?lat=${lat}&lon=${lon}&appid=${apiKey}`
+                );
+                const data = await res.json();
+                return data;
+            } catch (e) {
+                console.warn('Forecast fetch error:', e);
+                return null;
+            }
+        }
+
+        // ---------- YOUR ORIGINAL getWeather() EXTENDED ----------
+        async function getWeather() {
+            city = input.value.trim();
+            if (!city) {
+                getData.innerHTML = `⚠️ Please enter a city name.`;
+                extraDetails.innerHTML = '';
+                weatherIcon.innerHTML = '';
+                weatherDesc.innerHTML = '';
+                forecastList.innerHTML = '';
+                return;
+            }
+
+            try {
+                // 1) current weather (your original call)
+                const response = await fetch(
+                    `https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${apiKey}`
+                );
+                if (!response.ok) {
+                    getData.innerHTML = `❌ City not found. Try again.`;
+                    extraDetails.innerHTML = '';
+                    weatherIcon.innerHTML = '';
+                    weatherDesc.innerHTML = '';
+                    forecastList.innerHTML = '';
+                    return;
+                }
+                const data = await response.json();
+                console.log(data);   // your original console log
+
+                // ----- your original getData.innerHTML (kept exactly) -----
+                getData.innerHTML = `City: ${data.name} <br> Latitude: ${data.coord.lat} Longitude: ${data.coord.lon} <br>
+                 Max_temp: ${data.main.temp_max}  Min_temp: ${data.main.temp_min} <br> `;
+
+                // ----- NEW: extra details (feels like, pressure, humidity, wind) -----
+                const feels = convertTemp(data.main.feels_like);
+                const pressure = data.main.pressure + ' hPa';
+                const humidity = data.main.humidity + ' %';
+                const wind = (data.wind.speed * 3.6).toFixed(1) + ' km/h'; // m/s → km/h
+                extraDetails.innerHTML = `
+                    <span class="detail-chip"><i class="fas fa-temperature-high me-1"></i>${feels}</span>
+                    <span class="detail-chip"><i class="fas fa-compress-alt me-1"></i>${pressure}</span>
+                    <span class="detail-chip"><i class="fas fa-tint me-1"></i>${humidity}</span>
+                    <span class="detail-chip"><i class="fas fa-wind me-1"></i>${wind}</span>
+                `;
+
+                // ----- NEW: weather icon & description -----
+                if (data.weather && data.weather.length > 0) {
+                    const w = data.weather[0];
+                    const iconClass = getWeatherIconClass(w.icon);
+                    weatherIcon.innerHTML = `<i class="fas ${iconClass}"></i>`;
+                    weatherDesc.textContent = w.description || '';
+                }
+
+                // ----- NEW: 5‑day forecast (using coord from current) -----
+                const { lat, lon } = data.coord;
+                const forecastData = await fetchForecast(lat, lon);
+                if (forecastData && forecastData.list) {
+                    // group by day (take one entry per day at noon approx)
+                    const dailyMap = new Map();
+                    forecastData.list.forEach(item => {
+                        const date = item.dt_txt.split(' ')[0];
+                        if (!dailyMap.has(date)) {
+                            dailyMap.set(date, item);
+                        }
+                    });
+                    // take first 5 days (today + next 4)
+                    const days = Array.from(dailyMap.values()).slice(0, 5);
+                    forecastList.innerHTML = days.map(day => {
+                        const icon = day.weather?.[0]?.icon || '01d';
+                        const iconClass = getWeatherIconClass(icon);
+                        const temp = convertTemp(day.main.temp);
+                        const dateObj = new Date(day.dt * 1000);
+                        const dayName = dateObj.toLocaleDateString('en', { weekday: 'short' });
+                        return `
+                            <div class="forecast-item text-center text-xs">
+                                <div class="font-semibold text-slate-600">${dayName}</div>
+                                <i class="fas ${iconClass} text-base text-slate-600"></i>
+                                <div class="text-slate-700">${temp}</div>
+                            </div>
+                        `;
+                    }).join('');
+                } else {
+                    forecastList.innerHTML = `<span class="text-xs text-slate-400">forecast unavailable</span>`;
+                }
+
+            } catch (err) {
+                getData.innerHTML = `⚠️ Network error. Check console.`;
+                extraDetails.innerHTML = '';
+                weatherIcon.innerHTML = '';
+                weatherDesc.innerHTML = '';
+                forecastList.innerHTML = '';
+                console.error(err);
+            }
+        }
+
+        // ---------- UNIT TOGGLE (new) ----------
+        unitToggle.addEventListener('click', () => {
+            isCelsius = !isCelsius;
+            unitToggle.innerHTML = isCelsius ? '°C <i class="fas fa-arrow-right-arrow-left ms-1 text-xs"></i>' : '°F <i class="fas fa-arrow-right-arrow-left ms-1 text-xs"></i>';
+            // re‑run weather to refresh temps with new unit
+            if (input.value.trim()) {
+                getWeather();
+            } else {
+                // if no city, just update placeholder text (optional)
+                getData.innerHTML = `Toggle unit · ${isCelsius ? '°C' : '°F'}`;
+            }
+        });
+
+        // ---------- preserve your original onclick + listener (unchanged) ----------
+        btn.addEventListener("click", () => {
+            getWeather();
+            input.focus();
+        });
+
+        // (optional) press Enter to trigger
+        input.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") {
+                getWeather();
+                input.focus();
+            }
+        });
+
+        // small initial hint (not overwriting your logic)
+        getData.innerHTML = `✨ Enter a city and click "Check Info"`;
+    </script>
+
+</body>
+
+</html>
